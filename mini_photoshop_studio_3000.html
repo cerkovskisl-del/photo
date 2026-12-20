@@ -1,0 +1,1844 @@
+<!DOCTYPE html>
+<html lang="lv">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Mini Photoshop Pro — Web Redaktors</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <style>
+    :root {
+      --bg-canvas-area: #13151a;
+      --bg-panel: #1c1f26;
+      --bg-header: #232730;
+      --bg-elevated: #2d323e;
+      --border-subtle: #0f1115;
+      --accent: #31a8ff;
+      --accent-hover: #52b8ff;
+      --text-primary: #f1f5f9;
+      --text-secondary: #94a3b8;
+    }
+
+    * {
+      box-sizing: border-box;
+      user-select: none;
+      -webkit-user-select: none;
+    }
+
+    body {
+      font-family: "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      background-color: var(--bg-canvas-area);
+      color: var(--text-primary);
+      overflow-x: hidden;
+    }
+
+    /* Rūtiņu fons caurspīdīgumam */
+    .checkerboard {
+      background-color: #252932;
+      background-image:
+        linear-gradient(45deg, #323743 25%, transparent 25%),
+        linear-gradient(-45deg, #323743 25%, transparent 25%),
+        linear-gradient(45deg, transparent 75%, #323743 75%),
+        linear-gradient(-45deg, transparent 75%, #323743 75%);
+      background-size: 16px 16px;
+      background-position: 0 0, 0 8px, 8px -8px, -8px 0;
+    }
+
+    /* Pielāgoti slīdņi */
+    input[type="range"] {
+      -webkit-appearance: none;
+      appearance: none;
+      width: 100%;
+      height: 6px;
+      background: #101216;
+      border-radius: 999px;
+      outline: none;
+      cursor: pointer;
+    }
+
+    input[type="range"]::-webkit-slider-thumb {
+      -webkit-appearance: none;
+      appearance: none;
+      width: 15px;
+      height: 15px;
+      border-radius: 50%;
+      background: var(--accent);
+      border: 2px solid #0b1926;
+      cursor: pointer;
+      transition: transform 0.12s ease, background-color 0.12s ease;
+    }
+
+    input[type="range"]::-webkit-slider-thumb:hover {
+      transform: scale(1.15);
+      background: var(--accent-hover);
+    }
+
+    input[type="range"]::-moz-range-thumb {
+      width: 15px;
+      height: 15px;
+      border-radius: 50%;
+      background: var(--accent);
+      border: 2px solid #0b1926;
+      cursor: pointer;
+    }
+
+    /* Smalka ritjosla paneļiem */
+    ::-webkit-scrollbar {
+      width: 7px;
+      height: 7px;
+    }
+    ::-webkit-scrollbar-track {
+      background: #16181d;
+    }
+    ::-webkit-scrollbar-thumb {
+      background: #363c49;
+      border-radius: 999px;
+    }
+    ::-webkit-scrollbar-thumb:hover {
+      background: #474f60;
+    }
+  </style>
+</head>
+<body class="min-h-screen flex flex-col bg-[#13151a] text-slate-100">
+
+  <!-- Augšējā komandjosla -->
+  <header class="bg-[#232730] border-b border-[#0f1115] px-3 py-2 flex flex-wrap items-center justify-between gap-2 z-20">
+    <div class="flex items-center gap-3">
+      <div class="flex items-center gap-2">
+        <span class="inline-flex items-center justify-center w-8 h-8 rounded-lg bg-[#072136] text-[#31a8ff] border border-[#31a8ff] font-bold text-sm tracking-tight shadow-sm">
+          Ps
+        </span>
+        <div>
+          <div class="text-sm font-semibold leading-tight flex items-center gap-2">
+            <span>Mini Photoshop Studio</span>
+            <span class="text-[10px] uppercase tracking-wider px-1.5 py-0.5 rounded bg-emerald-500/15 text-emerald-300 border border-emerald-400/25">
+              v3.0 Ultra
+            </span>
+          </div>
+          <p class="text-[11px] text-slate-400 hidden sm:block">Slāņi, gradienti, formas, klonēšana, filtri &amp; eksports</p>
+        </div>
+      </div>
+
+      <!-- Atsaukt / Pārtaisīt -->
+      <div class="flex items-center gap-1 ml-1 bg-[#181b21] p-1 rounded-lg border border-white/5">
+        <button id="undoBtn" type="button" title="Atsaukt (Ctrl+Z)" class="px-2.5 py-1.5 rounded-md text-xs font-medium text-slate-200 hover:bg-[#2d323d] disabled:opacity-40 disabled:pointer-events-none transition flex items-center gap-1" disabled>
+          <span>↩</span>
+          <span class="hidden md:inline">Atsaukt</span>
+        </button>
+        <button id="redoBtn" type="button" title="Pārtaisīt (Ctrl+Y)" class="px-2.5 py-1.5 rounded-md text-xs font-medium text-slate-200 hover:bg-[#2d323d] disabled:opacity-40 disabled:pointer-events-none transition flex items-center gap-1" disabled>
+          <span>↪</span>
+          <span class="hidden md:inline">Pārtaisīt</span>
+        </button>
+      </div>
+    </div>
+
+    <!-- Darbību pogas -->
+    <div class="flex flex-wrap items-center gap-2">
+      <label class="cursor-pointer px-3 py-1.5 rounded-lg text-xs font-medium bg-[#323743] hover:bg-[#3e4452] text-slate-100 border border-white/10 transition flex items-center gap-1.5">
+        <span>📂</span>
+        <span>Atvērt attēlu</span>
+        <input type="file" id="fileInput" accept="image/*" class="hidden" />
+      </label>
+
+      <button id="newCanvasBtn" type="button" class="px-3 py-1.5 rounded-lg text-xs font-medium bg-[#323743] hover:bg-[#3e4452] text-slate-100 border border-white/10 transition flex items-center gap-1.5">
+        <span>✨</span>
+        <span class="hidden sm:inline">Jauns audekls</span>
+      </button>
+
+      <button id="resetAllBtn" type="button" class="px-3 py-1.5 rounded-lg text-xs font-medium bg-[#323743] hover:bg-rose-500/20 hover:text-rose-200 hover:border-rose-400/30 text-slate-200 border border-white/10 transition">
+        Atiestatīt
+      </button>
+
+      <div class="flex items-center bg-[#31a8ff] rounded-lg overflow-hidden shadow-sm">
+        <select id="exportFormatSelect" aria-label="Eksporta formāts" class="bg-[#2388d6] text-white text-xs font-semibold px-2 py-1.5 focus:outline-none cursor-pointer">
+          <option value="image/png">PNG</option>
+          <option value="image/jpeg">JPG</option>
+          <option value="image/webp">WEBP</option>
+        </select>
+        <button id="exportBtn" type="button" class="px-3 py-1.5 text-xs font-semibold bg-[#31a8ff] hover:bg-[#52b8ff] text-slate-950 transition flex items-center gap-1.5">
+          <span>💾</span>
+          <span>Eksportēt</span>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <!-- Paziņojumu josla -->
+  <div id="toastBanner" class="hidden bg-sky-500/15 border-b border-sky-400/30 text-sky-200 px-4 py-1.5 text-xs flex items-center justify-between gap-3">
+    <span id="toastMessage">Gatavs darbam!</span>
+    <button id="toastCloseBtn" type="button" class="text-sky-300 hover:text-white font-semibold px-2 py-0.5 rounded">✕</button>
+  </div>
+
+  <!-- Galvenā darba vide -->
+  <div class="flex-1 flex flex-col lg:flex-row min-h-0">
+
+    <!-- Kreisā rīkjosla -->
+    <aside class="bg-[#1c1f26] border-b lg:border-b-0 lg:border-r border-[#0f1115] p-2 flex lg:flex-col items-center justify-center lg:justify-start gap-1.5 overflow-x-auto lg:overflow-visible shrink-0">
+      <button type="button" data-tool="move" title="Pārvietot slāni (V)" class="tool-btn w-10 h-10 rounded-xl flex items-center justify-center text-base text-slate-300 hover:bg-[#2c313c] border border-transparent transition shrink-0">
+        ✥
+      </button>
+      <button type="button" data-tool="brush" title="Ota (B)" class="tool-btn active w-10 h-10 rounded-xl flex items-center justify-center text-base bg-[#2c3442] text-[#31a8ff] border border-[#31a8ff]/50 transition shrink-0">
+        🖌️
+      </button>
+      <button type="button" data-tool="eraser" title="Dzēšgumija (E)" class="tool-btn w-10 h-10 rounded-xl flex items-center justify-center text-base text-slate-300 hover:bg-[#2c313c] border border-transparent transition shrink-0">
+        🧽
+      </button>
+      <button type="button" data-tool="clone" title="Klonēšanas zīmogs (S) — Alt+Klikšķis nosaka avotu" class="tool-btn w-10 h-10 rounded-xl flex items-center justify-center text-base text-slate-300 hover:bg-[#2c313c] border border-transparent transition shrink-0">
+         Stamp
+      </button>
+      <button type="button" data-tool="gradient" title="Gradienta rīks (L)" class="tool-btn w-10 h-10 rounded-xl flex items-center justify-center text-xs font-bold text-slate-300 hover:bg-[#2c313c] border border-transparent transition shrink-0">
+        GRAD
+      </button>
+      <button type="button" data-tool="fill" title="Krāsas piepildījums (G)" class="tool-btn w-10 h-10 rounded-xl flex items-center justify-center text-base text-slate-300 hover:bg-[#2c313c] border border-transparent transition shrink-0">
+        🪣
+      </button>
+      <button type="button" data-tool="eyedropper" title="Krāsu pipete (I)" class="tool-btn w-10 h-10 rounded-xl flex items-center justify-center text-base text-slate-300 hover:bg-[#2c313c] border border-transparent transition shrink-0">
+        💉
+      </button>
+      <button type="button" data-tool="text" title="Teksta rīks (T)" class="tool-btn w-10 h-10 rounded-xl flex items-center justify-center text-base font-bold text-slate-300 hover:bg-[#2c313c] border border-transparent transition shrink-0">
+        T
+      </button>
+      <button type="button" data-tool="line" title="Līnija / Bulta (N)" class="tool-btn w-10 h-10 rounded-xl flex items-center justify-center text-base font-bold text-slate-300 hover:bg-[#2c313c] border border-transparent transition shrink-0">
+        ╱
+      </button>
+      <button type="button" data-tool="rect" title="Taisnstūris (U)" class="tool-btn w-10 h-10 rounded-xl flex items-center justify-center text-base text-slate-300 hover:bg-[#2c313c] border border-transparent transition shrink-0">
+        ▭
+      </button>
+      <button type="button" data-tool="circle" title="Aplis / Eliptisks rīks (O)" class="tool-btn w-10 h-10 rounded-xl flex items-center justify-center text-base text-slate-300 hover:bg-[#2c313c] border border-transparent transition shrink-0">
+        ◯
+      </button>
+      <button type="button" data-tool="crop" title="Apgriezt audeklu (C)" class="tool-btn w-10 h-10 rounded-xl flex items-center justify-center text-base text-slate-300 hover:bg-[#2c313c] border border-transparent transition shrink-0">
+        ✂️
+      </button>
+    </aside>
+
+    <!-- Centrālā audekla zona -->
+    <main class="flex-1 flex flex-col min-w-0 bg-[#13151a] relative">
+      <!-- Kontekstuālā rīku josla -->
+      <div id="toolOptionsBar" class="bg-[#191c23] border-b border-[#0f1115] px-3 py-2 flex flex-wrap items-center justify-between gap-2 text-xs">
+        <div id="toolOptionsContent" class="flex flex-wrap items-center gap-3">
+          <span class="text-slate-400">Aktīvais rīks: <strong id="activeToolLabel" class="text-slate-100">Ota</strong></span>
+          <span id="toolHintBadge" class="text-[11px] px-2 py-0.5 rounded bg-white/5 text-slate-400 hidden sm:inline">
+            Ievelc vai klikšķini uz audekla
+          </span>
+        </div>
+
+        <!-- Apgriešanas apstiprināšanas pogas -->
+        <div id="cropActions" class="hidden items-center gap-2">
+          <span class="text-amber-300 font-medium">Ievelc apgriešanas laukumu uz audekla</span>
+          <button id="applyCropBtn" type="button" class="px-2.5 py-1 rounded-md bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-semibold transition">
+            Apstiprināt apgriešanu
+          </button>
+          <button id="cancelCropBtn" type="button" class="px-2.5 py-1 rounded-md bg-[#323743] hover:bg-[#3e4452] text-slate-200 transition">
+            Atcelt
+          </button>
+        </div>
+
+        <!-- Tālummaiņas vadība -->
+        <div class="flex items-center gap-1.5">
+          <button id="zoomOutBtn" type="button" class="w-7 h-7 rounded-md bg-[#2b303b] hover:bg-[#373d4b] text-slate-200 font-semibold transition" title="Tālināt">−</button>
+          <span id="zoomLabel" class="w-12 text-center font-mono text-slate-300">100%</span>
+          <button id="zoomInBtn" type="button" class="w-7 h-7 rounded-md bg-[#2b303b] hover:bg-[#373d4b] text-slate-200 font-semibold transition" title="Tuvināt">+</button>
+          <button id="zoomResetBtn" type="button" class="px-2 py-1 rounded-md bg-[#2b303b] hover:bg-[#373d4b] text-slate-300 transition">100%</button>
+        </div>
+      </div>
+
+      <!-- Audekla konteiners -->
+      <div id="canvasViewport" class="flex-1 overflow-auto p-4 sm:p-8 flex items-center justify-center min-h-[340px]">
+        <div id="canvasStage" class="relative checkerboard rounded-lg shadow-[0_20px_60px_rgba(0,0,0,0.7)] ring-1 ring-white/10 overflow-hidden transition-transform duration-100 origin-center">
+          <canvas id="compositeCanvas" class="block max-w-full h-auto touch-none"></canvas>
+          <canvas id="overlayCanvas" class="block max-w-full h-auto touch-none absolute inset-0 pointer-events-none"></canvas>
+        </div>
+      </div>
+
+      <!-- Apakšējā statusa josla -->
+      <footer class="bg-[#1c2028] border-t border-[#0f1115] px-3 py-1.5 text-[11px] text-slate-400 flex flex-wrap items-center justify-between gap-2">
+        <div class="flex items-center gap-4">
+          <span id="statusCoords" class="font-mono text-slate-300">X: 0, Y: 0</span>
+          <span id="statusDimensions" class="font-mono">960 × 600 px</span>
+        </div>
+        <div class="flex items-center gap-3">
+          <span id="statusHistory">Vēsture: 1 / 1</span>
+          <span class="hidden sm:inline text-slate-500">Īsinājumtaustiņi: V, B, E, S, L, G, I, T, N, U, O, C, Ctrl+Z</span>
+        </div>
+      </footer>
+    </main>
+
+    <!-- Labais inspektora panelis -->
+    <aside class="w-full lg:w-80 bg-[#1c1f26] border-t lg:border-t-0 lg:border-l border-[#0f1115] flex flex-col shrink-0 lg:max-h-[calc(100vh-49px)] overflow-y-auto">
+
+      <!-- Krāsas un rīka parametri -->
+      <section class="p-3.5 border-b border-[#0f1115]">
+        <div class="flex items-center justify-between mb-3">
+          <h2 class="text-[11px] font-bold uppercase tracking-wider text-slate-400">Krāsa un rīks</h2>
+          <div class="flex items-center gap-1.5" id="swatchesContainer">
+            <button type="button" data-color="#31a8ff" class="w-4 h-4 rounded-full bg-[#31a8ff] ring-1 ring-white/30" title="Zils"></button>
+            <button type="button" data-color="#f43f5e" class="w-4 h-4 rounded-full bg-[#f43f5e] ring-1 ring-white/30" title="Sarkans"></button>
+            <button type="button" data-color="#10b981" class="w-4 h-4 rounded-full bg-[#10b981] ring-1 ring-white/30" title="Zaļš"></button>
+            <button type="button" data-color="#f59e0b" class="w-4 h-4 rounded-full bg-[#f59e0b] ring-1 ring-white/30" title="Dzeltens"></button>
+            <button type="button" data-color="#a855f7" class="w-4 h-4 rounded-full bg-[#a855f7] ring-1 ring-white/30" title="Violets"></button>
+            <button type="button" data-color="#ffffff" class="w-4 h-4 rounded-full bg-[#ffffff] ring-1 ring-white/30" title="Balts"></button>
+            <button type="button" data-color="#0f172a" class="w-4 h-4 rounded-full bg-[#0f172a] ring-1 ring-white/30" title="Melns"></button>
+          </div>
+        </div>
+
+        <div class="grid grid-cols-2 gap-2.5 mb-3">
+          <div>
+            <label for="primaryColor" class="block text-xs text-slate-300 mb-1">Pamata krāsa</label>
+            <input type="color" id="primaryColor" value="#31a8ff" class="w-full h-9 rounded-lg bg-[#14171d] border border-white/10 cursor-pointer p-0.5" />
+          </div>
+          <div>
+            <label for="secondaryColor" class="block text-xs text-slate-300 mb-1">Otrā krāsa (Grad.)</label>
+            <input type="color" id="secondaryColor" value="#a855f7" class="w-full h-9 rounded-lg bg-[#14171d] border border-white/10 cursor-pointer p-0.5" />
+          </div>
+        </div>
+
+        <div class="mb-3">
+          <div class="flex justify-between text-xs text-slate-300 mb-1">
+            <span>Rīka izmērs</span>
+            <span id="toolSizeVal" class="font-mono text-sky-400">14px</span>
+          </div>
+          <input type="range" id="toolSize" min="1" max="140" value="14" />
+        </div>
+
+        <div class="mb-2">
+          <div class="flex justify-between text-xs text-slate-300 mb-1">
+            <span>Rīka necaurredzamība</span>
+            <span id="toolOpacityVal" class="font-mono text-slate-300">100%</span>
+          </div>
+          <input type="range" id="toolOpacity" min="5" max="100" value="100" />
+        </div>
+
+        <!-- Formu aizpildījuma opcija -->
+        <div id="shapeOptionsBox" class="hidden mt-2.5 pt-2.5 border-t border-white/10 flex items-center justify-between text-xs">
+          <label for="fillShapeToggle" class="text-slate-300 cursor-pointer">Aizpildīt formu ar krāsu</label>
+          <input type="checkbox" id="fillShapeToggle" checked class="w-4 h-4 accent-[#31a8ff] rounded cursor-pointer" />
+        </div>
+
+        <!-- Teksta ievades bloks (aktīvs Teksta rīkam) -->
+        <div id="textToolBox" class="hidden mt-3 pt-3 border-t border-white/10 space-y-2">
+          <label for="textInput" class="block text-xs text-slate-300">Teksta saturs (noklikšķini uz audekla)</label>
+          <input type="text" id="textInput" value="Studio 3000" placeholder="Ievadi tekstu..." class="w-full px-2.5 py-1.5 rounded-lg bg-[#14171d] border border-white/15 text-xs text-white focus:outline-none focus:border-[#31a8ff]" />
+          <div class="flex items-center justify-between gap-2">
+            <label for="fontSizeInput" class="text-xs text-slate-400">Fonta lielums:</label>
+            <input type="number" id="fontSizeInput" min="12" max="200" value="40" class="w-20 px-2 py-1 rounded-md bg-[#14171d] border border-white/15 text-xs font-mono text-white" />
+          </div>
+        </div>
+      </section>
+
+      <!-- Korekcijas un filtri -->
+      <section class="p-3.5 border-b border-[#0f1115]">
+        <div class="flex items-center justify-between mb-3">
+          <h2 class="text-[11px] font-bold uppercase tracking-wider text-slate-400">Korekcijas un filtri</h2>
+          <button id="resetAdjustmentsBtn" type="button" class="text-[11px] text-sky-400 hover:text-sky-300 font-medium">
+            Atiestatīt
+          </button>
+        </div>
+
+        <div class="space-y-2.5">
+          <div>
+            <div class="flex justify-between text-xs text-slate-300 mb-1">
+              <span>Spilgtums</span>
+              <span id="brightnessVal" class="font-mono text-slate-400">100%</span>
+            </div>
+            <input type="range" id="brightnessSlider" min="0" max="200" value="100" />
+          </div>
+
+          <div>
+            <div class="flex justify-between text-xs text-slate-300 mb-1">
+              <span>Kontrasts</span>
+              <span id="contrastVal" class="font-mono text-slate-400">100%</span>
+            </div>
+            <input type="range" id="contrastSlider" min="0" max="200" value="100" />
+          </div>
+
+          <div>
+            <div class="flex justify-between text-xs text-slate-300 mb-1">
+              <span>Piesātinājums</span>
+              <span id="saturateVal" class="font-mono text-slate-400">100%</span>
+            </div>
+            <input type="range" id="saturateSlider" min="0" max="200" value="100" />
+          </div>
+
+          <div>
+            <div class="flex justify-between text-xs text-slate-300 mb-1">
+              <span>Toņu nobīde (Hue)</span>
+              <span id="hueVal" class="font-mono text-slate-400">0°</span>
+            </div>
+            <input type="range" id="hueSlider" min="0" max="360" value="0" />
+          </div>
+
+          <div>
+            <div class="flex justify-between text-xs text-slate-300 mb-1">
+              <span>Izpludinājums (Blur)</span>
+              <span id="blurVal" class="font-mono text-slate-400">0px</span>
+            </div>
+            <input type="range" id="blurSlider" min="0" max="20" step="0.5" value="0" />
+          </div>
+        </div>
+
+        <!-- Ātrie stila efekti (tiek cepti aktīvajā slānī) -->
+        <div class="grid grid-cols-3 gap-1.5 mt-3 pt-3 border-t border-white/10">
+          <button id="fxGrayscale" type="button" class="px-2 py-1.5 rounded-lg bg-[#2a2f3a] hover:bg-[#363c4b] text-[11px] font-medium text-slate-200 transition">
+            Melnbalts
+          </button>
+          <button id="fxSepia" type="button" class="px-2 py-1.5 rounded-lg bg-[#2a2f3a] hover:bg-[#363c4b] text-[11px] font-medium text-slate-200 transition">
+            Sēpija
+          </button>
+          <button id="fxInvert" type="button" class="px-2 py-1.5 rounded-lg bg-[#2a2f3a] hover:bg-[#363c4b] text-[11px] font-medium text-slate-200 transition">
+            Invertēt
+          </button>
+        </div>
+
+        <!-- Pagriešana un spoguļošana -->
+        <div class="grid grid-cols-3 gap-1.5 mt-2">
+          <button id="rotateLeftBtn" type="button" class="px-2 py-1.5 rounded-lg bg-[#242832] hover:bg-[#323743] text-[11px] text-slate-300 border border-white/5 transition" title="Pagriezt pa kreisi 90°">
+            ↺ 90°
+          </button>
+          <button id="rotateRightBtn" type="button" class="px-2 py-1.5 rounded-lg bg-[#242832] hover:bg-[#323743] text-[11px] text-slate-300 border border-white/5 transition" title="Pagriezt pa labi 90°">
+            ↻ 90°
+          </button>
+          <button id="flipHBtn" type="button" class="px-2 py-1.5 rounded-lg bg-[#242832] hover:bg-[#323743] text-[11px] text-slate-300 border border-white/5 transition" title="Spoguļot horizontāli">
+            ⇄ Spogulis
+          </button>
+        </div>
+      </section>
+
+      <!-- Slāņu panelis -->
+      <section class="p-3.5 flex-1 flex flex-col">
+        <div class="flex items-center justify-between mb-2.5">
+          <h2 class="text-[11px] font-bold uppercase tracking-wider text-slate-400">Slāņi</h2>
+          <div class="flex items-center gap-1">
+            <button id="addLayerBtn" type="button" title="Jauns slānis" class="px-2 py-1 rounded-md bg-[#31a8ff]/20 hover:bg-[#31a8ff]/30 text-[#31a8ff] text-xs font-semibold border border-[#31a8ff]/30 transition">
+              + Jauns
+            </button>
+            <button id="moveLayerUpBtn" type="button" title="Pārvietot slāni augstāk" class="px-1.5 py-1 rounded-md bg-[#2a2f3a] hover:bg-[#363c4b] text-xs text-slate-200 transition">
+              ↑
+            </button>
+            <button id="moveLayerDownBtn" type="button" title="Pārvietot slāni zemāk" class="px-1.5 py-1 rounded-md bg-[#2a2f3a] hover:bg-[#363c4b] text-xs text-slate-200 transition">
+              ↓
+            </button>
+            <button id="mergeDownBtn" type="button" title="Apvienot ar apakšējo slāni" class="px-1.5 py-1 rounded-md bg-[#2a2f3a] hover:bg-[#363c4b] text-[11px] text-slate-200 transition">
+              Merge
+            </button>
+            <button id="deleteLayerBtn" type="button" title="Dzēst aktīvo slāni" class="px-2 py-1 rounded-md bg-[#2a2f3a] hover:bg-rose-500/20 hover:text-rose-300 text-xs text-slate-300 transition">
+              🗑
+            </button>
+          </div>
+        </div>
+
+        <!-- Aktīvā slāņa sajaukšanas režīms un necaurredzamība -->
+        <div id="activeLayerControls" class="bg-[#16191f] p-2.5 rounded-xl border border-white/5 mb-2.5 space-y-2">
+          <div class="flex items-center justify-between gap-2 text-xs">
+            <span class="text-slate-400">Režīms:</span>
+            <select id="blendModeSelect" class="bg-[#262b35] border border-white/10 rounded-md px-2 py-1 text-xs text-slate-100 focus:outline-none focus:border-[#31a8ff]">
+              <option value="source-over">Normal</option>
+              <option value="multiply">Multiply</option>
+              <option value="screen">Screen</option>
+              <option value="overlay">Overlay</option>
+              <option value="darken">Darken</option>
+              <option value="lighten">Lighten</option>
+              <option value="color-dodge">Color Dodge</option>
+              <option value="difference">Difference</option>
+            </select>
+          </div>
+          <div>
+            <div class="flex justify-between text-xs text-slate-400 mb-1">
+              <span>Slāņa necaurredzamība</span>
+              <span id="layerOpacityVal" class="font-mono text-slate-200">100%</span>
+            </div>
+            <input type="range" id="layerOpacitySlider" min="0" max="100" value="100" />
+          </div>
+        </div>
+
+        <!-- Slāņu saraksts (augšējais slānis ir pirmais) -->
+        <ul id="layersList" class="space-y-1.5 flex-1"></ul>
+      </section>
+    </aside>
+  </div>
+
+  <script>
+    (function () {
+      "use strict";
+
+      // --- DOM elementi ---
+      const compositeCanvas = document.getElementById("compositeCanvas");
+      const compositeCtx = compositeCanvas.getContext("2d");
+      const overlayCanvas = document.getElementById("overlayCanvas");
+      const overlayCtx = overlayCanvas.getContext("2d");
+      const canvasStage = document.getElementById("canvasStage");
+
+      const fileInput = document.getElementById("fileInput");
+      const newCanvasBtn = document.getElementById("newCanvasBtn");
+      const resetAllBtn = document.getElementById("resetAllBtn");
+      const exportFormatSelect = document.getElementById("exportFormatSelect");
+      const exportBtn = document.getElementById("exportBtn");
+
+      const undoBtn = document.getElementById("undoBtn");
+      const redoBtn = document.getElementById("redoBtn");
+
+      const toastBanner = document.getElementById("toastBanner");
+      const toastMessage = document.getElementById("toastMessage");
+      const toastCloseBtn = document.getElementById("toastCloseBtn");
+
+      const toolButtons = Array.from(document.querySelectorAll(".tool-btn"));
+      const activeToolLabel = document.getElementById("activeToolLabel");
+      const toolHintBadge = document.getElementById("toolHintBadge");
+      const shapeOptionsBox = document.getElementById("shapeOptionsBox");
+      const fillShapeToggle = document.getElementById("fillShapeToggle");
+      const textToolBox = document.getElementById("textToolBox");
+      const textInput = document.getElementById("textInput");
+      const fontSizeInput = document.getElementById("fontSizeInput");
+
+      const cropActions = document.getElementById("cropActions");
+      const applyCropBtn = document.getElementById("applyCropBtn");
+      const cancelCropBtn = document.getElementById("cancelCropBtn");
+
+      const zoomInBtn = document.getElementById("zoomInBtn");
+      const zoomOutBtn = document.getElementById("zoomOutBtn");
+      const zoomResetBtn = document.getElementById("zoomResetBtn");
+      const zoomLabel = document.getElementById("zoomLabel");
+
+      const primaryColor = document.getElementById("primaryColor");
+      const secondaryColor = document.getElementById("secondaryColor");
+      const swatchesContainer = document.getElementById("swatchesContainer");
+      const toolSize = document.getElementById("toolSize");
+      const toolSizeVal = document.getElementById("toolSizeVal");
+      const toolOpacity = document.getElementById("toolOpacity");
+      const toolOpacityVal = document.getElementById("toolOpacityVal");
+
+      const brightnessSlider = document.getElementById("brightnessSlider");
+      const contrastSlider = document.getElementById("contrastSlider");
+      const saturateSlider = document.getElementById("saturateSlider");
+      const hueSlider = document.getElementById("hueSlider");
+      const blurSlider = document.getElementById("blurSlider");
+      const brightnessVal = document.getElementById("brightnessVal");
+      const contrastVal = document.getElementById("contrastVal");
+      const saturateVal = document.getElementById("saturateVal");
+      const hueVal = document.getElementById("hueVal");
+      const blurVal = document.getElementById("blurVal");
+      const resetAdjustmentsBtn = document.getElementById("resetAdjustmentsBtn");
+
+      const fxGrayscale = document.getElementById("fxGrayscale");
+      const fxSepia = document.getElementById("fxSepia");
+      const fxInvert = document.getElementById("fxInvert");
+      const rotateLeftBtn = document.getElementById("rotateLeftBtn");
+      const rotateRightBtn = document.getElementById("rotateRightBtn");
+      const flipHBtn = document.getElementById("flipHBtn");
+
+      const addLayerBtn = document.getElementById("addLayerBtn");
+      const moveLayerUpBtn = document.getElementById("moveLayerUpBtn");
+      const moveLayerDownBtn = document.getElementById("moveLayerDownBtn");
+      const mergeDownBtn = document.getElementById("mergeDownBtn");
+      const deleteLayerBtn = document.getElementById("deleteLayerBtn");
+      const blendModeSelect = document.getElementById("blendModeSelect");
+      const layerOpacitySlider = document.getElementById("layerOpacitySlider");
+      const layerOpacityVal = document.getElementById("layerOpacityVal");
+      const layersList = document.getElementById("layersList");
+
+      const statusCoords = document.getElementById("statusCoords");
+      const statusDimensions = document.getElementById("statusDimensions");
+      const statusHistory = document.getElementById("statusHistory");
+
+      const TOOL_NAMES = {
+        move: "Pārvietot slāni",
+        brush: "Ota",
+        eraser: "Dzēšgumija",
+        clone: "Klonēšanas zīmogs",
+        gradient: "Gradienta rīks",
+        fill: "Krāsas piepildījums",
+        eyedropper: "Krāsu pipete",
+        text: "Teksta rīks",
+        line: "Līnija",
+        rect: "Taisnstūris",
+        circle: "Aplis",
+        crop: "Apgriešana"
+      };
+
+      const TOOL_HINTS = {
+        move: "Ievelc aktīvo slāni vēlamajā vietā",
+        brush: "Zīmē ar izvēlēto krāsu un necaurredzamību",
+        eraser: "Dzēš aktīvā slāņa saturu",
+        clone: "Alt+Klikšķis nosaka avota punktu, tad velc lai klonētu",
+        gradient: "Ievelc gradientu no pamata krāsas uz otro krāsu",
+        fill: "Aizpilda vienkrāsainu apgabalu",
+        eyedropper: "Paņem krāsu no audekla",
+        text: "Klikšķini uz audekla, lai ievietotu tekstu",
+        line: "Ievelc taisnu līniju",
+        rect: "Ievelc taisnstūri",
+        circle: "Ievelc apli vai elipsi",
+        crop: "Ievelc apgriešanas rāmi un apstiprini"
+      };
+
+      // --- Lietotnes stāvoklis ---
+      const state = {
+        width: 960,
+        height: 600,
+        tool: "brush",
+        zoom: 1,
+        layers: [],
+        activeLayerId: null,
+        history: [],
+        historyIndex: -1,
+        isPointerDown: false,
+        hoverPt: null,
+        startX: 0,
+        startY: 0,
+        lastX: 0,
+        lastY: 0,
+        cropRect: null,
+        cloneSource: null, // { x, y }
+        cloneOffset: null // { dx, dy }
+      };
+
+      let layerCounter = 1;
+
+      function showToast(msg) {
+        toastMessage.textContent = msg;
+        toastBanner.classList.remove("hidden");
+      }
+
+      toastCloseBtn.addEventListener("click", () => {
+        toastBanner.classList.add("hidden");
+      });
+
+      function createLayer(name, width, height, fillStyle = null) {
+        const lCanvas = document.createElement("canvas");
+        lCanvas.width = width;
+        lCanvas.height = height;
+        const lCtx = lCanvas.getContext("2d");
+        if (fillStyle) {
+          lCtx.save();
+          lCtx.fillStyle = fillStyle;
+          lCtx.fillRect(0, 0, width, height);
+          lCtx.restore();
+        }
+        return {
+          id: "layer_" + (layerCounter++),
+          name: name || `Slānis ${layerCounter}`,
+          visible: true,
+          opacity: 1,
+          blendMode: "source-over",
+          x: 0,
+          y: 0,
+          canvas: lCanvas,
+          ctx: lCtx
+        };
+      }
+
+      function getActiveLayer() {
+        return state.layers.find((l) => l.id === state.activeLayerId) || state.layers[0] || null;
+      }
+
+      function setCanvasDimensions(w, h) {
+        state.width = Math.max(50, Math.round(w));
+        state.height = Math.max(50, Math.round(h));
+        compositeCanvas.width = state.width;
+        compositeCanvas.height = state.height;
+        overlayCanvas.width = state.width;
+        overlayCanvas.height = state.height;
+        statusDimensions.textContent = `${state.width} × ${state.height} px`;
+      }
+
+      function getCssFilterString() {
+        const b = brightnessSlider.value;
+        const c = contrastSlider.value;
+        const s = saturateSlider.value;
+        const h = hueSlider.value;
+        const bl = blurSlider.value;
+        return `brightness(${b}%) contrast(${c}%) saturate(${s}%) hue-rotate(${h}deg) blur(${bl}px)`;
+      }
+
+      function renderComposite() {
+        compositeCtx.save();
+        compositeCtx.clearRect(0, 0, state.width, state.height);
+        compositeCtx.filter = getCssFilterString();
+
+        for (const layer of state.layers) {
+          if (!layer.visible) continue;
+          compositeCtx.save();
+          compositeCtx.globalAlpha = Math.max(0, Math.min(1, layer.opacity));
+          compositeCtx.globalCompositeOperation = layer.blendMode || "source-over";
+          compositeCtx.drawImage(layer.canvas, layer.x, layer.y);
+          compositeCtx.restore();
+        }
+
+        compositeCtx.restore();
+        renderOverlay();
+      }
+
+      function renderOverlay() {
+        overlayCtx.clearRect(0, 0, state.width, state.height);
+
+        const active = getActiveLayer();
+        if (active && state.tool === "move" && active.visible) {
+          overlayCtx.save();
+          overlayCtx.strokeStyle = "rgba(49, 168, 255, 0.75)";
+          overlayCtx.lineWidth = 1.5;
+          overlayCtx.setLineDash([6, 4]);
+          overlayCtx.strokeRect(active.x, active.y, active.canvas.width, active.canvas.height);
+          overlayCtx.restore();
+        }
+
+        // Klonēšanas avota marķieris
+        if (state.tool === "clone" && state.cloneSource) {
+          overlayCtx.save();
+          overlayCtx.strokeStyle = "#34d399";
+          overlayCtx.lineWidth = 1.5;
+          const { x, y } = state.cloneSource;
+          overlayCtx.beginPath();
+          overlayCtx.arc(x, y, 8, 0, Math.PI * 2);
+          overlayCtx.moveTo(x - 12, y);
+          overlayCtx.lineTo(x + 12, y);
+          overlayCtx.moveTo(x, y - 12);
+          overlayCtx.lineTo(x, y + 12);
+          overlayCtx.stroke();
+          overlayCtx.restore();
+        }
+
+        // Dzīvās otas / dzēšgumijas / klonēšanas priekšskatījums
+        if (
+          !state.isPointerDown &&
+          state.hoverPt &&
+          ["brush", "eraser", "clone"].includes(state.tool)
+        ) {
+          const r = Math.max(1, Number(toolSize.value) / 2);
+          overlayCtx.save();
+          overlayCtx.strokeStyle = state.tool === "eraser" ? "#fda4af" : "#38bdf8";
+          overlayCtx.lineWidth = 1.25;
+          overlayCtx.beginPath();
+          overlayCtx.arc(state.hoverPt.x, state.hoverPt.y, r, 0, Math.PI * 2);
+          overlayCtx.stroke();
+          overlayCtx.restore();
+        }
+
+        // Apgriešanas rāmja attēlošana
+        if (state.tool === "crop" && state.cropRect) {
+          const { x, y, w, h } = state.cropRect;
+          const nx = w < 0 ? x + w : x;
+          const ny = h < 0 ? y + h : y;
+          const nw = Math.abs(w);
+          const nh = Math.abs(h);
+
+          overlayCtx.save();
+          overlayCtx.fillStyle = "rgba(0, 0, 0, 0.55)";
+          overlayCtx.fillRect(0, 0, state.width, state.height);
+          overlayCtx.clearRect(nx, ny, nw, nh);
+
+          overlayCtx.strokeStyle = "#31a8ff";
+          overlayCtx.lineWidth = 2;
+          overlayCtx.strokeRect(nx, ny, nw, nh);
+
+          overlayCtx.strokeStyle = "rgba(255, 255, 255, 0.35)";
+          overlayCtx.lineWidth = 1;
+          for (let i = 1; i <= 2; i++) {
+            overlayCtx.beginPath();
+            overlayCtx.moveTo(nx + (nw * i) / 3, ny);
+            overlayCtx.lineTo(nx + (nw * i) / 3, ny + nh);
+            overlayCtx.stroke();
+
+            overlayCtx.beginPath();
+            overlayCtx.moveTo(nx, ny + (nh * i) / 3);
+            overlayCtx.lineTo(nx + nw, ny + (nh * i) / 3);
+            overlayCtx.stroke();
+          }
+          overlayCtx.restore();
+        }
+      }
+
+      function renderLayersUI() {
+        layersList.innerHTML = "";
+        const reversed = [...state.layers].reverse();
+
+        for (const layer of reversed) {
+          const isSelected = layer.id === state.activeLayerId;
+          const li = document.createElement("li");
+          li.className = `flex items-center justify-between gap-2 p-2 rounded-xl border text-xs cursor-pointer transition ${
+            isSelected
+              ? "bg-[#283140] border-[#31a8ff] text-white"
+              : "bg-[#242832] border-white/5 text-slate-300 hover:bg-[#2c313d]"
+          }`;
+
+          const thumb = document.createElement("canvas");
+          thumb.width = 40;
+          thumb.height = 28;
+          thumb.className = "rounded bg-[#14171c] border border-white/10 shrink-0";
+          const tCtx = thumb.getContext("2d");
+          tCtx.drawImage(layer.canvas, 0, 0, thumb.width, thumb.height);
+
+          const visBtn = document.createElement("button");
+          visBtn.type = "button";
+          visBtn.title = layer.visible ? "Paslēpt slāni" : "Rādīt slāni";
+          visBtn.className = `w-6 h-6 rounded flex items-center justify-center text-xs transition ${
+            layer.visible ? "text-sky-400 hover:bg-white/10" : "text-slate-500 hover:bg-white/10"
+          }`;
+          visBtn.textContent = layer.visible ? "👁" : "🚫";
+          visBtn.addEventListener("click", (e) => {
+            e.stopPropagation();
+            layer.visible = !layer.visible;
+            renderComposite();
+            renderLayersUI();
+            pushHistory();
+          });
+
+          const nameSpan = document.createElement("span");
+          nameSpan.className = "flex-1 truncate font-medium";
+          nameSpan.textContent = layer.name;
+
+          const opacityBadge = document.createElement("span");
+          opacityBadge.className = "font-mono text-[11px] text-slate-400";
+          opacityBadge.textContent = `${Math.round(layer.opacity * 100)}%`;
+
+          li.appendChild(visBtn);
+          li.appendChild(thumb);
+          li.appendChild(nameSpan);
+          li.appendChild(opacityBadge);
+
+          li.addEventListener("click", () => {
+            state.activeLayerId = layer.id;
+            syncLayerControlsFromActive();
+            renderLayersUI();
+            renderOverlay();
+          });
+
+          layersList.appendChild(li);
+        }
+
+        syncLayerControlsFromActive();
+      }
+
+      function syncLayerControlsFromActive() {
+        const active = getActiveLayer();
+        if (!active) return;
+        blendModeSelect.value = active.blendMode || "source-over";
+        const pct = Math.round(active.opacity * 100);
+        layerOpacitySlider.value = pct;
+        layerOpacityVal.textContent = `${pct}%`;
+      }
+
+      // --- Vēsture (Undo / Redo) ---
+      function captureSnapshot() {
+        return {
+          width: state.width,
+          height: state.height,
+          activeLayerId: state.activeLayerId,
+          layers: state.layers.map((l) => {
+            const copy = document.createElement("canvas");
+            copy.width = l.canvas.width;
+            copy.height = l.canvas.height;
+            copy.getContext("2d").drawImage(l.canvas, 0, 0);
+            return {
+              id: l.id,
+              name: l.name,
+              visible: l.visible,
+              opacity: l.opacity,
+              blendMode: l.blendMode,
+              x: l.x,
+              y: l.y,
+              canvas: copy
+            };
+          })
+        };
+      }
+
+      function restoreSnapshot(snap) {
+        if (!snap) return;
+        setCanvasDimensions(snap.width, snap.height);
+        state.layers = snap.layers.map((s) => {
+          const c = document.createElement("canvas");
+          c.width = s.canvas.width;
+          c.height = s.canvas.height;
+          c.getContext("2d").drawImage(s.canvas, 0, 0);
+          return {
+            id: s.id,
+            name: s.name,
+            visible: s.visible,
+            opacity: s.opacity,
+            blendMode: s.blendMode,
+            x: s.x,
+            y: s.y,
+            canvas: c,
+            ctx: c.getContext("2d")
+          };
+        });
+        state.activeLayerId = snap.activeLayerId || (state.layers[state.layers.length - 1]?.id ?? null);
+        renderComposite();
+        renderLayersUI();
+        updateHistoryButtons();
+      }
+
+      function pushHistory() {
+        const snap = captureSnapshot();
+        state.history = state.history.slice(0, state.historyIndex + 1);
+        state.history.push(snap);
+        if (state.history.length > 30) {
+          state.history.shift();
+        } else {
+          state.historyIndex++;
+        }
+        updateHistoryButtons();
+      }
+
+      function updateHistoryButtons() {
+        undoBtn.disabled = state.historyIndex <= 0;
+        redoBtn.disabled = state.historyIndex >= state.history.length - 1;
+        statusHistory.textContent = `Vēsture: ${Math.max(0, state.historyIndex + 1)} / ${state.history.length}`;
+      }
+
+      function undo() {
+        if (state.historyIndex > 0) {
+          state.historyIndex--;
+          restoreSnapshot(state.history[state.historyIndex]);
+          showToast("Darbība atsaukta");
+        }
+      }
+
+      function redo() {
+        if (state.historyIndex < state.history.length - 1) {
+          state.historyIndex++;
+          restoreSnapshot(state.history[state.historyIndex]);
+          showToast("Darbība atjaunota");
+        }
+      }
+
+      // --- Sākotnējais demo audekls ---
+      function initDefaultProject() {
+        setCanvasDimensions(960, 600);
+        const bg = createLayer("Fons", 960, 600);
+        const grad = bg.ctx.createLinearGradient(0, 0, 960, 600);
+        grad.addColorStop(0, "#090d16");
+        grad.addColorStop(0.55, "#172554");
+        grad.addColorStop(1, "#0369a1");
+        bg.ctx.fillStyle = grad;
+        bg.ctx.fillRect(0, 0, 960, 600);
+
+        bg.ctx.save();
+        bg.ctx.fillStyle = "rgba(56, 189, 248, 0.12)";
+        bg.ctx.beginPath();
+        bg.ctx.arc(770, 150, 150, 0, Math.PI * 2);
+        bg.ctx.fill();
+        bg.ctx.fillStyle = "rgba(168, 85, 247, 0.12)";
+        bg.ctx.beginPath();
+        bg.ctx.arc(200, 480, 200, 0, Math.PI * 2);
+        bg.ctx.fill();
+        bg.ctx.restore();
+
+        const artLayer = createLayer("Dizaina slānis", 960, 600);
+        artLayer.ctx.save();
+        artLayer.ctx.fillStyle = "#f8fafc";
+        artLayer.ctx.font = "bold 42px Inter, sans-serif";
+        artLayer.ctx.fillText("Mini Photoshop Studio", 56, 112);
+        artLayer.ctx.font = "500 18px Inter, sans-serif";
+        artLayer.ctx.fillStyle = "#bae6fd";
+        artLayer.ctx.fillText("Ielādē attēlu, veido slāņus, izmanto gradientus, klonēšanu, formas un filtrus.", 56, 150);
+        artLayer.ctx.restore();
+
+        state.layers = [bg, artLayer];
+        state.activeLayerId = artLayer.id;
+        state.cloneSource = { x: 480, y: 300 };
+        state.cloneOffset = null;
+        state.history = [];
+        state.historyIndex = -1;
+        resetFiltersUI();
+        setZoom(1);
+        renderComposite();
+        renderLayersUI();
+        pushHistory();
+      }
+
+      function resetFiltersUI() {
+        brightnessSlider.value = 100;
+        contrastSlider.value = 100;
+        saturateSlider.value = 100;
+        hueSlider.value = 0;
+        blurSlider.value = 0;
+        updateFilterLabels();
+      }
+
+      function updateFilterLabels() {
+        brightnessVal.textContent = `${brightnessSlider.value}%`;
+        contrastVal.textContent = `${contrastSlider.value}%`;
+        saturateVal.textContent = `${saturateSlider.value}%`;
+        hueVal.textContent = `${hueSlider.value}°`;
+        blurVal.textContent = `${blurSlider.value}px`;
+      }
+
+      // --- Rīku izvēle ---
+      function selectTool(toolKey) {
+        if (!TOOL_NAMES[toolKey]) return;
+        state.tool = toolKey;
+        activeToolLabel.textContent = TOOL_NAMES[toolKey];
+        toolHintBadge.textContent = TOOL_HINTS[toolKey] || "";
+
+        toolButtons.forEach((btn) => {
+          const active = btn.dataset.tool === toolKey;
+          btn.classList.toggle("active", active);
+          btn.classList.toggle("bg-[#2c3442]", active);
+          btn.classList.toggle("text-[#31a8ff]", active);
+          btn.classList.toggle("border-[#31a8ff]/50", active);
+          btn.classList.toggle("text-slate-300", !active);
+          btn.classList.toggle("border-transparent", !active);
+        });
+
+        textToolBox.classList.toggle("hidden", toolKey !== "text");
+        shapeOptionsBox.classList.toggle("hidden", !["rect", "circle"].includes(toolKey));
+        cropActions.classList.toggle("hidden", toolKey !== "crop");
+        cropActions.classList.toggle("flex", toolKey === "crop");
+
+        if (toolKey !== "crop") {
+          state.cropRect = null;
+        }
+        renderOverlay();
+      }
+
+      toolButtons.forEach((btn) => {
+        btn.addEventListener("click", () => selectTool(btn.dataset.tool));
+      });
+
+      // --- Koordinātu aprēķins ---
+      function getCanvasPoint(e) {
+        const rect = compositeCanvas.getBoundingClientRect();
+        const scaleX = compositeCanvas.width / rect.width;
+        const scaleY = compositeCanvas.height / rect.height;
+        return {
+          x: (e.clientX - rect.left) * scaleX,
+          y: (e.clientY - rect.top) * scaleY
+        };
+      }
+
+      // --- Krāsas piepildījums ---
+      function hexToRgba(hex, alpha = 255) {
+        const clean = hex.replace("#", "");
+        const r = parseInt(clean.substring(0, 2), 16) || 0;
+        const g = parseInt(clean.substring(2, 4), 16) || 0;
+        const b = parseInt(clean.substring(4, 6), 16) || 0;
+        return [r, g, b, Math.round(alpha)];
+      }
+
+      function floodFill(layerCtx, startX, startY, fillRgba, tolerance = 24) {
+        const w = layerCtx.canvas.width;
+        const h = layerCtx.canvas.height;
+        const x0 = Math.floor(startX);
+        const y0 = Math.floor(startY);
+        if (x0 < 0 || x0 >= w || y0 < 0 || y0 >= h) return;
+
+        const imgData = layerCtx.getImageData(0, 0, w, h);
+        const data = imgData.data;
+        const startIdx = (y0 * w + x0) * 4;
+        const targetR = data[startIdx];
+        const targetG = data[startIdx + 1];
+        const targetB = data[startIdx + 2];
+        const targetA = data[startIdx + 3];
+
+        if (
+          Math.abs(targetR - fillRgba[0]) <= 2 &&
+          Math.abs(targetG - fillRgba[1]) <= 2 &&
+          Math.abs(targetB - fillRgba[2]) <= 2 &&
+          Math.abs(targetA - fillRgba[3]) <= 2
+        ) {
+          return;
+        }
+
+        const visited = new Uint8Array(w * h);
+        const stack = [x0, y0];
+
+        function matchesTarget(idx) {
+          return (
+            Math.abs(data[idx] - targetR) <= tolerance &&
+            Math.abs(data[idx + 1] - targetG) <= tolerance &&
+            Math.abs(data[idx + 2] - targetB) <= tolerance &&
+            Math.abs(data[idx + 3] - targetA) <= tolerance
+          );
+        }
+
+        while (stack.length > 0) {
+          const y = stack.pop();
+          const x = stack.pop();
+          const pIdx = y * w + x;
+          if (visited[pIdx]) continue;
+
+          const byteIdx = pIdx * 4;
+          if (!matchesTarget(byteIdx)) continue;
+
+          visited[pIdx] = 1;
+          data[byteIdx] = fillRgba[0];
+          data[byteIdx + 1] = fillRgba[1];
+          data[byteIdx + 2] = fillRgba[2];
+          data[byteIdx + 3] = fillRgba[3];
+
+          if (x > 0) { stack.push(x - 1, y); }
+          if (x < w - 1) { stack.push(x + 1, y); }
+          if (y > 0) { stack.push(x, y - 1); }
+          if (y < h - 1) { stack.push(x, y + 1); }
+        }
+
+        layerCtx.putImageData(imgData, 0, 0);
+      }
+
+      function pickColorAt(x, y) {
+        const px = Math.max(0, Math.min(state.width - 1, Math.floor(x)));
+        const py = Math.max(0, Math.min(state.height - 1, Math.floor(y)));
+        const pixel = compositeCtx.getImageData(px, py, 1, 1).data;
+        const hex =
+          "#" +
+          [pixel[0], pixel[1], pixel[2]]
+            .map((v) => v.toString(16).padStart(2, "0"))
+            .join("");
+        primaryColor.value = hex;
+        showToast(`Izvēlēta krāsa: ${hex.toUpperCase()}`);
+      }
+
+      // --- Klonēšanas zīmoga solis ---
+      function stampCloneAt(layer, dstX, dstY) {
+        if (!state.cloneSource) return;
+        if (!state.cloneOffset) {
+          state.cloneOffset = {
+            dx: state.cloneSource.x - dstX,
+            dy: state.cloneSource.y - dstY
+          };
+        }
+        const srcCanvasX = dstX + state.cloneOffset.dx - layer.x;
+        const srcCanvasY = dstY + state.cloneOffset.dy - layer.y;
+        const dstCanvasX = dstX - layer.x;
+        const dstCanvasY = dstY - layer.y;
+        const radius = Math.max(2, Number(toolSize.value) / 2);
+
+        layer.ctx.save();
+        layer.ctx.globalAlpha = Number(toolOpacity.value) / 100;
+        layer.ctx.beginPath();
+        layer.ctx.arc(dstCanvasX, dstCanvasY, radius, 0, Math.PI * 2);
+        layer.ctx.clip();
+        layer.ctx.drawImage(
+          layer.canvas,
+          srcCanvasX - radius,
+          srcCanvasY - radius,
+          radius * 2,
+          radius * 2,
+          dstCanvasX - radius,
+          dstCanvasY - radius,
+          radius * 2,
+          radius * 2
+        );
+        layer.ctx.restore();
+      }
+
+      // --- Rādītāja notikumi uz audekla ---
+      compositeCanvas.addEventListener("pointerdown", (e) => {
+        compositeCanvas.setPointerCapture(e.pointerId);
+        const pt = getCanvasPoint(e);
+        state.isPointerDown = true;
+        state.hoverPt = pt;
+        state.startX = pt.x;
+        state.startY = pt.y;
+        state.lastX = pt.x;
+        state.lastY = pt.y;
+
+        const active = getActiveLayer();
+        if (!active) return;
+
+        if (state.tool === "clone" && e.altKey) {
+          state.cloneSource = { x: pt.x, y: pt.y };
+          state.cloneOffset = null;
+          state.isPointerDown = false;
+          renderOverlay();
+          showToast(`Klonēšanas avots: (${Math.round(pt.x)}, ${Math.round(pt.y)})`);
+          return;
+        }
+
+        if (state.tool === "eyedropper") {
+          pickColorAt(pt.x, pt.y);
+          state.isPointerDown = false;
+          return;
+        }
+
+        if (state.tool === "fill") {
+          if (!active.visible) {
+            showToast("Aktīvais slānis ir paslēpts — ieslēdz redzamību!");
+            state.isPointerDown = false;
+            return;
+          }
+          const alpha = (Number(toolOpacity.value) / 100) * 255;
+          const rgba = hexToRgba(primaryColor.value, alpha);
+          floodFill(active.ctx, pt.x - active.x, pt.y - active.y, rgba);
+          renderComposite();
+          renderLayersUI();
+          pushHistory();
+          state.isPointerDown = false;
+          return;
+        }
+
+        if (state.tool === "text") {
+          if (!active.visible) {
+            showToast("Aktīvais slānis ir paslēpts — ieslēdz redzamību!");
+            state.isPointerDown = false;
+            return;
+          }
+          const txt = textInput.value.trim();
+          if (!txt) {
+            showToast("Ieraksti tekstu labajā panelī!");
+            state.isPointerDown = false;
+            return;
+          }
+          const fSize = Math.max(10, Number(fontSizeInput.value) || 40);
+          active.ctx.save();
+          active.ctx.globalAlpha = Number(toolOpacity.value) / 100;
+          active.ctx.fillStyle = primaryColor.value;
+          active.ctx.font = `bold ${fSize}px Inter, sans-serif`;
+          active.ctx.textBaseline = "top";
+          active.ctx.fillText(txt, pt.x - active.x, pt.y - active.y);
+          active.ctx.restore();
+          renderComposite();
+          renderLayersUI();
+          pushHistory();
+          state.isPointerDown = false;
+          return;
+        }
+
+        if (state.tool === "crop") {
+          state.cropRect = { x: pt.x, y: pt.y, w: 0, h: 0 };
+          renderOverlay();
+          return;
+        }
+
+        if (state.tool === "clone") {
+          if (!active.visible) {
+            showToast("Aktīvais slānis ir paslēpts!");
+            state.isPointerDown = false;
+            return;
+          }
+          if (!state.cloneSource) {
+            state.cloneSource = { x: pt.x, y: pt.y };
+            state.isPointerDown = false;
+            renderOverlay();
+            showToast("Avota punkts iestatīts — velc, lai klonētu!");
+            return;
+          }
+          stampCloneAt(active, pt.x, pt.y);
+          renderComposite();
+          return;
+        }
+
+        if (state.tool === "brush" || state.tool === "eraser") {
+          if (!active.visible) {
+            showToast("Aktīvais slānis ir paslēpts — ieslēdz redzamību!");
+            state.isPointerDown = false;
+            return;
+          }
+          active.ctx.save();
+          active.ctx.lineCap = "round";
+          active.ctx.lineJoin = "round";
+          active.ctx.lineWidth = Number(toolSize.value);
+          if (state.tool === "eraser") {
+            active.ctx.globalCompositeOperation = "destination-out";
+            active.ctx.globalAlpha = Number(toolOpacity.value) / 100;
+            active.ctx.strokeStyle = "rgba(0,0,0,1)";
+          } else {
+            active.ctx.globalCompositeOperation = "source-over";
+            active.ctx.globalAlpha = Number(toolOpacity.value) / 100;
+            active.ctx.strokeStyle = primaryColor.value;
+          }
+          active.ctx.beginPath();
+          active.ctx.moveTo(pt.x - active.x, pt.y - active.y);
+          active.ctx.lineTo(pt.x - active.x + 0.01, pt.y - active.y + 0.01);
+          active.ctx.stroke();
+          active.ctx.restore();
+          renderComposite();
+        }
+      });
+
+      compositeCanvas.addEventListener("pointermove", (e) => {
+        const pt = getCanvasPoint(e);
+        state.hoverPt = pt;
+        statusCoords.textContent = `X: ${Math.round(pt.x)}, Y: ${Math.round(pt.y)}`;
+
+        if (!state.isPointerDown) {
+          renderOverlay();
+          return;
+        }
+
+        const active = getActiveLayer();
+        if (!active) return;
+
+        if (state.tool === "move") {
+          const dx = pt.x - state.lastX;
+          const dy = pt.y - state.lastY;
+          active.x += dx;
+          active.y += dy;
+          state.lastX = pt.x;
+          state.lastY = pt.y;
+          renderComposite();
+          return;
+        }
+
+        if (state.tool === "crop" && state.cropRect) {
+          state.cropRect.w = pt.x - state.cropRect.x;
+          state.cropRect.h = pt.y - state.cropRect.y;
+          renderOverlay();
+          return;
+        }
+
+        if (state.tool === "gradient") {
+          renderOverlay();
+          overlayCtx.save();
+          overlayCtx.strokeStyle = "#ffffff";
+          overlayCtx.lineWidth = 2;
+          overlayCtx.setLineDash([5, 3]);
+          overlayCtx.beginPath();
+          overlayCtx.moveTo(state.startX, state.startY);
+          overlayCtx.lineTo(pt.x, pt.y);
+          overlayCtx.stroke();
+          overlayCtx.restore();
+          return;
+        }
+
+        if (state.tool === "line" || state.tool === "rect" || state.tool === "circle") {
+          renderOverlay();
+          overlayCtx.save();
+          overlayCtx.globalAlpha = Number(toolOpacity.value) / 100;
+          overlayCtx.strokeStyle = primaryColor.value;
+          overlayCtx.fillStyle = primaryColor.value + "38";
+          overlayCtx.lineWidth = Math.max(2, Number(toolSize.value) / 3);
+
+          const x = state.startX;
+          const y = state.startY;
+          const w = pt.x - x;
+          const h = pt.y - y;
+
+          if (state.tool === "line") {
+            overlayCtx.beginPath();
+            overlayCtx.moveTo(x, y);
+            overlayCtx.lineTo(pt.x, pt.y);
+            overlayCtx.stroke();
+          } else if (state.tool === "rect") {
+            if (fillShapeToggle.checked) overlayCtx.fillRect(x, y, w, h);
+            overlayCtx.strokeRect(x, y, w, h);
+          } else {
+            overlayCtx.beginPath();
+            overlayCtx.ellipse(x + w / 2, y + h / 2, Math.abs(w / 2), Math.abs(h / 2), 0, 0, Math.PI * 2);
+            if (fillShapeToggle.checked) overlayCtx.fill();
+            overlayCtx.stroke();
+          }
+          overlayCtx.restore();
+          return;
+        }
+
+        if (state.tool === "clone") {
+          const dist = Math.hypot(pt.x - state.lastX, pt.y - state.lastY);
+          const step = Math.max(2, Number(toolSize.value) / 6);
+          if (dist >= step) {
+            const steps = Math.floor(dist / step);
+            for (let i = 1; i <= steps; i++) {
+              const ix = state.lastX + ((pt.x - state.lastX) * i) / steps;
+              const iy = state.lastY + ((pt.y - state.lastY) * i) / steps;
+              stampCloneAt(active, ix, iy);
+            }
+            state.lastX = pt.x;
+            state.lastY = pt.y;
+            renderComposite();
+          }
+          return;
+        }
+
+        if (state.tool === "brush" || state.tool === "eraser") {
+          active.ctx.save();
+          active.ctx.lineCap = "round";
+          active.ctx.lineJoin = "round";
+          active.ctx.lineWidth = Number(toolSize.value);
+          if (state.tool === "eraser") {
+            active.ctx.globalCompositeOperation = "destination-out";
+            active.ctx.globalAlpha = Number(toolOpacity.value) / 100;
+            active.ctx.strokeStyle = "rgba(0,0,0,1)";
+          } else {
+            active.ctx.globalCompositeOperation = "source-over";
+            active.ctx.globalAlpha = Number(toolOpacity.value) / 100;
+            active.ctx.strokeStyle = primaryColor.value;
+          }
+          active.ctx.beginPath();
+          active.ctx.moveTo(state.lastX - active.x, state.lastY - active.y);
+          active.ctx.lineTo(pt.x - active.x, pt.y - active.y);
+          active.ctx.stroke();
+          active.ctx.restore();
+
+          state.lastX = pt.x;
+          state.lastY = pt.y;
+          renderComposite();
+        }
+      });
+
+      compositeCanvas.addEventListener("pointerleave", () => {
+        state.hoverPt = null;
+        renderOverlay();
+      });
+
+      compositeCanvas.addEventListener("pointerup", (e) => {
+        if (!state.isPointerDown) return;
+        const pt = getCanvasPoint(e);
+        state.isPointerDown = false;
+
+        const active = getActiveLayer();
+        if (!active) return;
+
+        if (state.tool === "move") {
+          pushHistory();
+          return;
+        }
+
+        if (state.tool === "crop") {
+          renderOverlay();
+          return;
+        }
+
+        if (state.tool === "gradient") {
+          renderOverlay();
+          if (!active.visible) return;
+          const x0 = state.startX - active.x;
+          const y0 = state.startY - active.y;
+          const x1 = pt.x - active.x;
+          const y1 = pt.y - active.y;
+          if (Math.hypot(x1 - x0, y1 - y0) > 4) {
+            const grad = active.ctx.createLinearGradient(x0, y0, x1, y1);
+            grad.addColorStop(0, primaryColor.value);
+            grad.addColorStop(1, secondaryColor.value);
+            active.ctx.save();
+            active.ctx.globalAlpha = Number(toolOpacity.value) / 100;
+            active.ctx.fillStyle = grad;
+            active.ctx.fillRect(0, 0, active.canvas.width, active.canvas.height);
+            active.ctx.restore();
+            renderComposite();
+            renderLayersUI();
+            pushHistory();
+          }
+          return;
+        }
+
+        if (state.tool === "line" || state.tool === "rect" || state.tool === "circle") {
+          renderOverlay();
+          if (!active.visible) return;
+
+          const x = state.startX - active.x;
+          const y = state.startY - active.y;
+          const w = pt.x - state.startX;
+          const h = pt.y - state.startY;
+
+          active.ctx.save();
+          active.ctx.globalAlpha = Number(toolOpacity.value) / 100;
+          active.ctx.strokeStyle = primaryColor.value;
+          active.ctx.fillStyle = primaryColor.value;
+          active.ctx.lineWidth = Math.max(2, Number(toolSize.value) / 3);
+
+          if (state.tool === "line") {
+            active.ctx.beginPath();
+            active.ctx.moveTo(x, y);
+            active.ctx.lineTo(pt.x - active.x, pt.y - active.y);
+            active.ctx.stroke();
+          } else if (state.tool === "rect") {
+            if (fillShapeToggle.checked) active.ctx.fillRect(x, y, w, h);
+            active.ctx.strokeRect(x, y, w, h);
+          } else {
+            active.ctx.beginPath();
+            active.ctx.ellipse(x + w / 2, y + h / 2, Math.abs(w / 2), Math.abs(h / 2), 0, 0, Math.PI * 2);
+            if (fillShapeToggle.checked) active.ctx.fill();
+            active.ctx.stroke();
+          }
+          active.ctx.restore();
+          renderComposite();
+          renderLayersUI();
+          pushHistory();
+          return;
+        }
+
+        if (state.tool === "brush" || state.tool === "eraser" || state.tool === "clone") {
+          renderLayersUI();
+          pushHistory();
+        }
+      });
+
+      // --- Apgriešanas apstiprināšana / atcelšana ---
+      applyCropBtn.addEventListener("click", () => {
+        if (!state.cropRect) {
+          showToast("Vispirms ievelc laukumu ar peles kreiso pogu!");
+          return;
+        }
+        const { x, y, w, h } = state.cropRect;
+        const nx = Math.max(0, Math.round(w < 0 ? x + w : x));
+        const ny = Math.max(0, Math.round(h < 0 ? y + h : y));
+        const nw = Math.min(state.width - nx, Math.round(Math.abs(w)));
+        const nh = Math.min(state.height - ny, Math.round(Math.abs(h)));
+
+        if (nw < 10 || nh < 10) {
+          showToast("Apgriešanas laukums ir pārāk mazs!");
+          return;
+        }
+
+        for (const layer of state.layers) {
+          const temp = document.createElement("canvas");
+          temp.width = nw;
+          temp.height = nh;
+          const tCtx = temp.getContext("2d");
+          tCtx.drawImage(layer.canvas, -(nx - layer.x), -(ny - layer.y));
+          layer.canvas.width = nw;
+          layer.canvas.height = nh;
+          layer.ctx.clearRect(0, 0, nw, nh);
+          layer.ctx.drawImage(temp, 0, 0);
+          layer.x = 0;
+          layer.y = 0;
+        }
+
+        state.cropRect = null;
+        setCanvasDimensions(nw, nh);
+        selectTool("brush");
+        renderComposite();
+        renderLayersUI();
+        pushHistory();
+        showToast(`Audekls apgriezts uz ${nw} × ${nh} px`);
+      });
+
+      cancelCropBtn.addEventListener("click", () => {
+        state.cropRect = null;
+        renderOverlay();
+      });
+
+      // --- Slāņu pārvaldība ---
+      addLayerBtn.addEventListener("click", () => {
+        const newLayer = createLayer(`Slānis ${state.layers.length + 1}`, state.width, state.height);
+        state.layers.push(newLayer);
+        state.activeLayerId = newLayer.id;
+        renderComposite();
+        renderLayersUI();
+        pushHistory();
+        showToast(`Pievienots "${newLayer.name}"`);
+      });
+
+      moveLayerUpBtn.addEventListener("click", () => {
+        const idx = state.layers.findIndex((l) => l.id === state.activeLayerId);
+        if (idx === -1 || idx >= state.layers.length - 1) return;
+        const temp = state.layers[idx + 1];
+        state.layers[idx + 1] = state.layers[idx];
+        state.layers[idx] = temp;
+        renderComposite();
+        renderLayersUI();
+        pushHistory();
+        showToast("Slānis pārvietots augstāk");
+      });
+
+      moveLayerDownBtn.addEventListener("click", () => {
+        const idx = state.layers.findIndex((l) => l.id === state.activeLayerId);
+        if (idx <= 0) return;
+        const temp = state.layers[idx - 1];
+        state.layers[idx - 1] = state.layers[idx];
+        state.layers[idx] = temp;
+        renderComposite();
+        renderLayersUI();
+        pushHistory();
+        showToast("Slānis pārvietots zemāk");
+      });
+
+      mergeDownBtn.addEventListener("click", () => {
+        const idx = state.layers.findIndex((l) => l.id === state.activeLayerId);
+        if (idx <= 0) {
+          showToast("Nav apakšējā slāņa, ar ko apvienot!");
+          return;
+        }
+        const upper = state.layers[idx];
+        const lower = state.layers[idx - 1];
+        if (upper.visible) {
+          lower.ctx.save();
+          lower.ctx.globalAlpha = upper.opacity;
+          lower.ctx.globalCompositeOperation = upper.blendMode || "source-over";
+          lower.ctx.drawImage(upper.canvas, upper.x - lower.x, upper.y - lower.y);
+          lower.ctx.restore();
+        }
+        state.layers.splice(idx, 1);
+        state.activeLayerId = lower.id;
+        renderComposite();
+        renderLayersUI();
+        pushHistory();
+        showToast(`Apvienots ar "${lower.name}"`);
+      });
+
+      deleteLayerBtn.addEventListener("click", () => {
+        if (state.layers.length <= 1) {
+          showToast("Jāpaliek vismaz vienam slānim!");
+          return;
+        }
+        const idx = state.layers.findIndex((l) => l.id === state.activeLayerId);
+        if (idx === -1) return;
+        const removed = state.layers[idx];
+        state.layers.splice(idx, 1);
+        state.activeLayerId = state.layers[Math.max(0, idx - 1)].id;
+        renderComposite();
+        renderLayersUI();
+        pushHistory();
+        showToast(`Dzēsts "${removed.name}"`);
+      });
+
+      blendModeSelect.addEventListener("change", () => {
+        const active = getActiveLayer();
+        if (!active) return;
+        active.blendMode = blendModeSelect.value;
+        renderComposite();
+        pushHistory();
+      });
+
+      layerOpacitySlider.addEventListener("input", () => {
+        const active = getActiveLayer();
+        if (!active) return;
+        const pct = Number(layerOpacitySlider.value);
+        layerOpacityVal.textContent = `${pct}%`;
+        active.opacity = pct / 100;
+        renderComposite();
+        renderLayersUI();
+      });
+
+      layerOpacitySlider.addEventListener("change", () => {
+        pushHistory();
+      });
+
+      // --- Krāsas, izmēra un necaurredzamības kontroles ---
+      swatchesContainer.addEventListener("click", (e) => {
+        const btn = e.target.closest("button[data-color]");
+        if (!btn) return;
+        primaryColor.value = btn.dataset.color;
+      });
+
+      toolSize.addEventListener("input", () => {
+        toolSizeVal.textContent = `${toolSize.value}px`;
+        renderOverlay();
+      });
+
+      toolOpacity.addEventListener("input", () => {
+        toolOpacityVal.textContent = `${toolOpacity.value}%`;
+      });
+
+      // --- Filtri un transformācijas ---
+      [brightnessSlider, contrastSlider, saturateSlider, hueSlider, blurSlider].forEach((slider) => {
+        slider.addEventListener("input", () => {
+          updateFilterLabels();
+          renderComposite();
+        });
+      });
+
+      resetAdjustmentsBtn.addEventListener("click", () => {
+        resetFiltersUI();
+        renderComposite();
+        showToast("Korekciju slīdņi atiestatīti");
+      });
+
+      function applyPixelFilterToActive(filterExpr) {
+        const active = getActiveLayer();
+        if (!active) return;
+        const temp = document.createElement("canvas");
+        temp.width = active.canvas.width;
+        temp.height = active.canvas.height;
+        const tCtx = temp.getContext("2d");
+        tCtx.filter = filterExpr;
+        tCtx.drawImage(active.canvas, 0, 0);
+
+        active.ctx.clearRect(0, 0, active.canvas.width, active.canvas.height);
+        active.ctx.drawImage(temp, 0, 0);
+        renderComposite();
+        renderLayersUI();
+        pushHistory();
+      }
+
+      fxGrayscale.addEventListener("click", () => {
+        applyPixelFilterToActive("grayscale(100%)");
+        showToast("Piemērots melnbalts filtrs");
+      });
+
+      fxSepia.addEventListener("click", () => {
+        applyPixelFilterToActive("sepia(100%)");
+        showToast("Piemērots sēpijas filtrs");
+      });
+
+      fxInvert.addEventListener("click", () => {
+        applyPixelFilterToActive("invert(100%)");
+        showToast("Krāsas invertētas");
+      });
+
+      function rotateProject90(clockwise) {
+        const oldW = state.width;
+        const oldH = state.height;
+        setCanvasDimensions(oldH, oldW);
+
+        for (const layer of state.layers) {
+          const temp = document.createElement("canvas");
+          temp.width = layer.canvas.width;
+          temp.height = layer.canvas.height;
+          temp.getContext("2d").drawImage(layer.canvas, 0, 0);
+
+          const nextW = temp.height;
+          const nextH = temp.width;
+          layer.canvas.width = nextW;
+          layer.canvas.height = nextH;
+
+          layer.ctx.save();
+          if (clockwise) {
+            layer.ctx.translate(nextW, 0);
+            layer.ctx.rotate(Math.PI / 2);
+          } else {
+            layer.ctx.translate(0, nextH);
+            layer.ctx.rotate(-Math.PI / 2);
+          }
+          layer.ctx.drawImage(temp, 0, 0);
+          layer.ctx.restore();
+          layer.x = 0;
+          layer.y = 0;
+        }
+
+        renderComposite();
+        renderLayersUI();
+        pushHistory();
+        showToast(clockwise ? "Pagriezts pa labi 90°" : "Pagriezts pa kreisi 90°");
+      }
+
+      rotateRightBtn.addEventListener("click", () => rotateProject90(true));
+      rotateLeftBtn.addEventListener("click", () => rotateProject90(false));
+
+      flipHBtn.addEventListener("click", () => {
+        const active = getActiveLayer();
+        if (!active) return;
+        const temp = document.createElement("canvas");
+        temp.width = active.canvas.width;
+        temp.height = active.canvas.height;
+        temp.getContext("2d").drawImage(active.canvas, 0, 0);
+
+        active.ctx.save();
+        active.ctx.clearRect(0, 0, active.canvas.width, active.canvas.height);
+        active.ctx.translate(active.canvas.width, 0);
+        active.ctx.scale(-1, 1);
+        active.ctx.drawImage(temp, 0, 0);
+        active.ctx.restore();
+
+        renderComposite();
+        renderLayersUI();
+        pushHistory();
+        showToast("Slānis apgriezts spoguļattēlā");
+      });
+
+      // --- Tālummaiņa ---
+      function setZoom(val) {
+        state.zoom = Math.max(0.25, Math.min(3, Number(val)));
+        canvasStage.style.transform = `scale(${state.zoom})`;
+        zoomLabel.textContent = `${Math.round(state.zoom * 100)}%`;
+      }
+
+      zoomInBtn.addEventListener("click", () => setZoom(state.zoom + 0.15));
+      zoomOutBtn.addEventListener("click", () => setZoom(state.zoom - 0.15));
+      zoomResetBtn.addEventListener("click", () => setZoom(1));
+
+      // --- Faila atvēršana, jauns audekls, atiestatīšana un eksports ---
+      fileInput.addEventListener("change", (e) => {
+        const file = e.target.files && e.target.files[0];
+        if (!file) return;
+        const reader = new FileReader();
+        reader.onload = (ev) => {
+          const img = new Image();
+          img.onload = () => {
+            const maxDim = 1800;
+            let w = img.width;
+            let h = img.height;
+            if (w > maxDim || h > maxDim) {
+              const ratio = Math.min(maxDim / w, maxDim / h);
+              w = Math.round(w * ratio);
+              h = Math.round(h * ratio);
+            }
+            setCanvasDimensions(w, h);
+            const imgLayer = createLayer(file.name.replace(/\.[^.]+$/, "") || "Attēls", w, h);
+            imgLayer.ctx.drawImage(img, 0, 0, w, h);
+
+            state.layers = [imgLayer];
+            state.activeLayerId = imgLayer.id;
+            resetFiltersUI();
+            setZoom(1);
+            renderComposite();
+            renderLayersUI();
+            state.history = [];
+            state.historyIndex = -1;
+            pushHistory();
+            showToast(`Ielādēts attēls: ${w} × ${h} px`);
+          };
+          img.src = ev.target.result;
+        };
+        reader.readAsDataURL(file);
+        e.target.value = "";
+      });
+
+      newCanvasBtn.addEventListener("click", () => {
+        setCanvasDimensions(1200, 800);
+        const whiteBg = createLayer("Balts fons", 1200, 800, "#ffffff");
+        state.layers = [whiteBg];
+        state.activeLayerId = whiteBg.id;
+        resetFiltersUI();
+        setZoom(1);
+        renderComposite();
+        renderLayersUI();
+        state.history = [];
+        state.historyIndex = -1;
+        pushHistory();
+        showToast("Izveidots jauns 1200 × 800 px audekls");
+      });
+
+      resetAllBtn.addEventListener("click", () => {
+        initDefaultProject();
+        showToast("Projekts atiestatīts uz sākotnējo stāvokli");
+      });
+
+      exportBtn.addEventListener("click", () => {
+        renderComposite();
+        const mime = exportFormatSelect.value || "image/png";
+        const ext = mime === "image/jpeg" ? "jpg" : mime === "image/webp" ? "webp" : "png";
+        const link = document.createElement("a");
+        link.download = `photoshop-studio-eksports.${ext}`;
+        link.href = compositeCanvas.toDataURL(mime, 0.92);
+        link.click();
+        showToast(`Attēls saglabāts kā ${ext.toUpperCase()}!`);
+      });
+
+      undoBtn.addEventListener("click", undo);
+      redoBtn.addEventListener("click", redo);
+
+      // --- Tastatūras īsinājumtaustiņi ---
+      window.addEventListener("keydown", (e) => {
+        if (["INPUT", "TEXTAREA", "SELECT"].includes(document.activeElement?.tagName)) return;
+
+        if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "z") {
+          e.preventDefault();
+          if (e.shiftKey) redo();
+          else undo();
+          return;
+        }
+        if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "y") {
+          e.preventDefault();
+          redo();
+          return;
+        }
+
+        const keyMap = {
+          v: "move",
+          b: "brush",
+          e: "eraser",
+          s: "clone",
+          l: "gradient",
+          g: "fill",
+          i: "eyedropper",
+          t: "text",
+          n: "line",
+          u: "rect",
+          o: "circle",
+          c: "crop"
+        };
+        const mapped = keyMap[e.key.toLowerCase()];
+        if (mapped) {
+          selectTool(mapped);
+        }
+      });
+
+      // Startējam lietotni
+      initDefaultProject();
+    })();
+  </script>
+</body>
+</html>
